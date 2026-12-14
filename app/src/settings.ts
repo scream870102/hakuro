@@ -246,6 +246,7 @@ function fill(value: Config) {
   draft.checkUpdates ??= true;
   draft.convertToTraditional ??= false;
   if (draft.shakeAction === undefined) draft.shakeAction = "randomQueue";
+  draft.shakeRightButton ??= false;
   draft.lastSeenVersion ??= "";
   draft.shortcuts = SHORTCUT_ACTIONS.map(([action]) => ({ action, accelerator: "", global: false, ...(value.settings.shortcuts ?? DEFAULT_SHORTCUTS).find((item) => item.action === action) }));
   renderShortcuts();
@@ -261,6 +262,7 @@ function fill(value: Config) {
   element<HTMLInputElement>("settings-check-updates").checked = draft.checkUpdates;
   element<HTMLInputElement>("settings-traditional").checked = draft.convertToTraditional;
   shakeAction.value = draft.shakeAction ?? "";
+  element<HTMLInputElement>("settings-shake-right").checked = draft.shakeRightButton;
   element<HTMLInputElement>("settings-wave-full").checked = draft.waveFull;
   element<HTMLInputElement>("settings-wave-compact").checked = draft.waveCompact;
   for (const dial of DIALS) {
@@ -309,6 +311,7 @@ element("settings-form").addEventListener("submit", async (event) => {
   draft.checkUpdates = element<HTMLInputElement>("settings-check-updates").checked;
   draft.convertToTraditional = element<HTMLInputElement>("settings-traditional").checked;
   draft.shakeAction = shakeAction.value as ShortcutAction || null;
+  draft.shakeRightButton = element<HTMLInputElement>("settings-shake-right").checked;
   draft.waveFull = element<HTMLInputElement>("settings-wave-full").checked;
   draft.waveCompact = element<HTMLInputElement>("settings-wave-compact").checked;
   for (const dial of DIALS) draft[dial.key] = dialValue(dial.input);

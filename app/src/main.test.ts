@@ -1753,6 +1753,33 @@ it.each([[null, true, 0], ["randomQueue", false, 0], ["randomQueue", true, 1]] a
   } finally { time.mockRestore(); }
 });
 
+it("passes the stored right-button setting to the cube scramble", async () => {
+  bridge.invoke.mockImplementation(async (command: string) => {
+    if (command === "get_config") return { ...initial(), settings: { ...initial().settings, shakeAction: "randomQueue", shakeRightButton: true } };
+  });
+  await import("./main");
+  await flush();
+  playback("song-a", 1, 0, false, { canJumpQueue: true });
+  let now = 10_000;
+  const time = vi.spyOn(performance, "now").mockImplementation(() => now);
+  const jumps = () => bridge.invoke.mock.calls.filter(([command]) => command === "random_queue_track").length;
+  try {
+    const cube = el("cube");
+    press(cube, "pointerdown");
+    for (const x of [160, 0, 160]) { now += 100; press(cube, "pointermove", x); }
+    press(cube, "pointerup", 160);
+    await flush();
+    expect(jumps()).toBe(0);
+    const right = (type: string, x: number, buttons: number) =>
+      cube.dispatchEvent(new PointerEvent(type, { bubbles: true, button: type === "pointermove" ? -1 : 2, buttons, clientX: x }));
+    right("pointerdown", 0, 2);
+    for (const x of [160, 0, 160]) { now += 100; right("pointermove", x, 2); }
+    right("pointerup", 160, 0);
+    await flush();
+    expect(jumps()).toBe(1);
+  } finally { time.mockRestore(); }
+});
+
 it.each(["minimize", "playPause", "commands", "compactLyrics", "reconnect", null, "unknown"])("dispatches shake binding %s with palette availability and without requiring queue support", async (shakeAction) => {
   bridge.invoke.mockImplementation(async (command: string, args?: { incoming?: unknown }) => {
     if (command === "get_config") return { ...initial(), settings: { ...initial().settings, shakeAction } };

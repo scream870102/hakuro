@@ -1,5 +1,70 @@
 # hakuro session recovery
 
+## 1.9.0 right-button-only cube shake - 2026-12-14
+
+Goal (Nene item69): opt-in "Settings → Cube gestures → Right mouse button
+only / 僅限按住滑鼠右鍵"; when on, only a cube scramble made holding the right
+button runs the shake action, to cut accidental triggers. Default off; a
+settings file without the field keeps the old left-drag shake. The source
+change was first left uncommitted; the owner then authorized commit, push and
+a new release, shipped as 1.9.0 (new opt-in feature, minor bump like 1.7.0
+and 1.8.0).
+
+Design (reuses the existing drag/scramble path in `app/src/deck.ts`, no new
+detector):
+- `deck.ts:354` a right-button pointerdown starts a cube drag only while the
+  setting is on and the press lands on the cube (not the background glass,
+  controls, record or lyrics). With it off the right button is ignored as before.
+- `deck.ts:379` releasing the right button mid-drag (another button still
+  held) clears that drag's turns, so it cannot shake.
+- `deck.ts:393` on release the drag shakes only if its button matches the
+  setting read now; flipping the setting mid-drag counts neither button. The
+  turns live per drag, so a release and re-press starts from zero; the
+  cooldown is spent only by a real shake.
+- `deck.ts:394` a right press never taps the cover to play/pause.
+- `deck.ts:395`, `deck.ts:416-420` the context menu is suppressed once, only
+  after a right-button drag that actually moved; a plain right click keeps it.
+- Setting: `config.ts:31`, `main.ts:168`, `settings.ts:249,265,314`,
+  `settings.html:107-108`, Rust `settings.rs:151,219` (serde default false).
+  README line 63 documents it.
+
+Acceptance:
+- [x] UI checkbox fills from stored value, legacy missing value shows off and
+  saves `false`, opt-in saves `true`, stored `true` reloads checked
+  (`settings.test.ts`); Rust default/round-trip (`settings.rs:748`).
+- [x] Setting on: left scramble no shake, left cover tap still plays, plain
+  right click no shake/no play/menu kept, right on background/record no turn
+  and no window drag, held right scramble shakes once, its menu suppressed
+  once; release+re-press, let-go-mid-drag and cooldown boundaries
+  (`deck.test.ts`, last three tests).
+- [x] Setting off: right drag does not turn the cube or touch the menu; left
+  shake unchanged; mid-drag flips count neither and leave nothing behind.
+- [x] Wiring: stored `shakeRightButton: true` blocks the left scramble and
+  passes the right one through to the bound action (`main.test.ts`).
+- [x] Each new guard removed in turn (6 deck mutations, 1 main mutation)
+  makes a test fail; sources restored.
+- [x] `npm test` 206/206, `npm run build` ok, `cargo test --lib` 171 passed
+  (13 ignored, unchanged), new Rust test passes after rustfmt fix.
+- [ ] Not verified in the real app: no GUI run, so WebView2's right-button
+  pointer capture and contextmenu-after-pointerup order are unchecked. A dev
+  run would share the live settings file, and the installed app was not
+  touched. `rustfmt --check` still reports one pre-existing diff at
+  `settings.rs:456` (not from this change).
+- Plan export to the Obsidian vault skipped: the task limited writes to this
+  repo.
+
+Release 1.9.0:
+- [x] Version 1.9.0 in package.json/lock (`npm version`), Cargo.toml/lock and
+  tauri.conf.json; Traditional Chinese `releases.ts` entry dated 2026-12-14
+  naming the entry point; What's new tests (installed version, open release,
+  version list, per-entry content); README notes "自 1.9.0 起".
+- [x] After the bump: `npm test` 206/206, `npm run build` ok,
+  `cargo test --lib` 171 passed / 13 existing ignored; Cargo.lock synced;
+  `git diff --check` clean; the pre-existing rustfmt diff at settings.rs:456
+  is not part of this change.
+- [ ] Commit/push main and v1.9.0; verify remote refs.
+- [ ] Verify the release workflow and published installer/update feed.
+
 ## 1.8.1 Spotify external resume - 2026-10-27
 
 Goal: detect Spotify resume from headphones/external controls while Hakuro is

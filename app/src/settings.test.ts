@@ -87,9 +87,29 @@ it("offers every palette action and can save no shake binding", async () => {
   const select = el<HTMLSelectElement>("settings-shake-action");
   expect([...select.options].map(option => option.value)).toEqual(["", ...SHORTCUT_ACTIONS.map(([action]) => action)]);
   select.value = "";
+  // A settings file from before the right-button option keeps the shake on either drag.
+  expect(el<HTMLInputElement>("settings-shake-right").checked).toBe(false);
   submit();
   await flush();
-  expect(bridge.invoke).toHaveBeenCalledWith("save_settings", { incoming: expect.objectContaining({ shakeAction: null }) });
+  expect(bridge.invoke).toHaveBeenCalledWith("save_settings", { incoming: expect.objectContaining({ shakeAction: null, shakeRightButton: false }) });
+});
+
+it("shows a stored right-button shake as on, and saves turning it off", async () => {
+  bridge.invoke.mockImplementation(async (command: string, args?: { incoming?: unknown }) => {
+    if (command === "get_config") return { ...initial(), settings: { ...initial().settings, shakeRightButton: true } };
+    if (command === "save_settings") return { ...initial(), settings: args!.incoming };
+  });
+  vi.resetModules();
+  document.documentElement.innerHTML = html;
+  await import("./settings");
+  await flush();
+  await flush();
+  const box = el<HTMLInputElement>("settings-shake-right");
+  expect(box.checked).toBe(true);
+  box.checked = false;
+  submit();
+  await flush();
+  expect(bridge.invoke).toHaveBeenCalledWith("save_settings", { incoming: expect.objectContaining({ shakeRightButton: false }) });
 });
 
 it("saves Client ID, provider order/enabled state, colors and follow as one settings update, then closes", async () => {
@@ -101,6 +121,7 @@ it("saves Client ID, provider order/enabled state, colors and follow as one sett
   el<HTMLInputElement>("settings-check-updates").checked = false;
   el<HTMLInputElement>("settings-traditional").checked = true;
   el<HTMLSelectElement>("settings-shake-action").value = "compactLyrics";
+  el<HTMLInputElement>("settings-shake-right").checked = true;
   // The floor's two switches start from what is stored, one per mode.
   expect(el<HTMLInputElement>("settings-wave-full").checked).toBe(true);
   expect(el<HTMLInputElement>("settings-wave-compact").checked).toBe(false);
@@ -122,6 +143,7 @@ it("saves Client ID, provider order/enabled state, colors and follow as one sett
     checkUpdates: false,
     convertToTraditional: true,
     shakeAction: "compactLyrics",
+    shakeRightButton: true,
     lastSeenVersion: "1.3.0",
     alwaysOnTop: false,
     opacity: 100,

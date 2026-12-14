@@ -165,6 +165,7 @@ let seekPreview: { start: number; position: number } | null = null;
 const deck = createDeck({
   beginSeek, previewSeek, endSeek, dragWindow: () => void appWindow.startDragging(),
   shake: () => { if (config?.settings.shakeAction) runShortcut(config.settings.shakeAction); },
+  shakeNeedsRightButton: () => config?.settings.shakeRightButton === true,
 });
 /** The cube's column: the floor is drawn across it, and compact's glass is all of it. */
 const objectZone = ui.scene.parentElement!;

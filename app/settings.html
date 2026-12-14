@@ -104,6 +104,8 @@
         <label for="settings-shake-action">Shake action / 搖一搖動作</label>
         <select id="settings-shake-action" aria-describedby="shake-help"></select>
         <p id="shake-help">快速來回轉動方塊後放開，執行選定的 Command Palette 動作並回到預設角度。預設為 Random queue track，從接下來的 Queue 隨機選歌；選擇「不綁定」即可停用動作。動作是否可用，與 Command Palette 相同。</p>
+        <label class="follow-setting"><input id="settings-shake-right" type="checkbox" aria-describedby="shake-right-help" /> Right mouse button only / 僅限按住滑鼠右鍵</label>
+        <p id="shake-right-help">開啟後，只有按住滑鼠右鍵轉動方塊才算搖一搖，可減少誤觸；左鍵仍可轉動方塊與點擊封面播放，單純右鍵點擊不受影響。</p>
 
         <!-- Every command in the palette can be bound, which makes a long list,
              so it folds away under its heading. -->

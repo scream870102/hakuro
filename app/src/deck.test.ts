@@ -15,6 +15,7 @@ let now: number;
 let deck: Deck;
 let shake: ReturnType<typeof vi.fn>;
 let dragWindow: ReturnType<typeof vi.fn>;
+let rightOnly: boolean;
 
 beforeEach(() => {
   document.documentElement.innerHTML = html;
@@ -23,7 +24,8 @@ beforeEach(() => {
   vi.spyOn(performance, "now").mockImplementation(() => now);
   shake = vi.fn();
   dragWindow = vi.fn();
-  deck = createDeck({ beginSeek: vi.fn(), previewSeek: vi.fn(), endSeek: vi.fn(), dragWindow, shake });
+  rightOnly = false;
+  deck = createDeck({ beginSeek: vi.fn(), previewSeek: vi.fn(), endSeek: vi.fn(), dragWindow, shake, shakeNeedsRightButton: () => rightOnly });
   el<HTMLInputElement>("volume").disabled = false;
   el<HTMLInputElement>("volume").value = "40";
   el<HTMLButtonElement>("volume-mute").disabled = false;
@@ -43,6 +45,19 @@ function move(target: Element, points: number[], interval = 100, finish = "point
   }
   press(target, finish, points[points.length - 1] ?? 0);
 }
+
+/** A drag made with the right button; `held` gives the buttons each move reports (2 = right held). */
+function rightMove(target: Element, points: number[], held: number[] = points.map(() => 2)) {
+  const send = (type: string, x: number, buttons: number) => target.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, button: type === "pointermove" ? -1 : 2, buttons, clientX: x, pointerId: 1,
+  }));
+  send("pointerdown", 0, 2);
+  points.forEach((x, i) => { now += 100; send("pointermove", x, held[i]); });
+  send("pointerup", points[points.length - 1] ?? 0, 0);
+}
+/** True when the context menu the release would open was suppressed. */
+const menuSuppressed = (target: Element) =>
+  !target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
 
 it("keeps the mute centre a native button and leaves activation to main", () => {
   const mute = el<HTMLButtonElement>("volume-mute");
@@ -196,5 +211,78 @@ it("does not count controls, lyrics, background dragging, or autonomous spins", 
   for (let i = 0; i < 60; i++) deck.tick(now += 16);
   expect(shake).not.toHaveBeenCalled();
   move(el("cube"), [160, 0, 160]);
+  expect(shake).toHaveBeenCalledTimes(1);
+});
+
+it("counts only a held right-button scramble once the shake waits for it", () => {
+  rightOnly = true;
+  const cube = el("cube");
+  // The left button still turns the cube and taps the cover, but no longer shakes.
+  move(cube, [160, 0, 160]);
+  expect(shake).not.toHaveBeenCalled();
+  const play = el<HTMLButtonElement>("play-pause");
+  play.disabled = false;
+  const played = vi.fn();
+  play.addEventListener("click", played);
+  press(el("cover-box"), "pointerdown");
+  press(el("cover-box"), "pointerup");
+  expect(played).toHaveBeenCalledTimes(1);
+  // A plain right click neither shakes, plays, nor loses its context menu.
+  rightMove(el("cover-box"), []);
+  expect(menuSuppressed(el("cover-box"))).toBe(false);
+  expect(played).toHaveBeenCalledTimes(1);
+  // The right button on the background or a control is not a cube turn.
+  deck.setLayout({ compact: true, stretched: true });
+  rightMove(el("scene"), [160, 0, 160]);
+  rightMove(el("vinyl"), [160, 0, 160]);
+  expect(dragWindow).not.toHaveBeenCalled();
+  expect(menuSuppressed(el("scene"))).toBe(false);
+  expect(shake).not.toHaveBeenCalled();
+  rightMove(cube, [160, 0, 160]);
+  expect(shake).toHaveBeenCalledTimes(1);
+  // The release of that turn opens no menu, and the next right click still does.
+  expect(menuSuppressed(document.body)).toBe(true);
+  expect(menuSuppressed(document.body)).toBe(false);
+});
+
+it("lets no right-button movement carry over a release, a let-go button, or the cooldown", () => {
+  rightOnly = true;
+  const cube = el("cube");
+  // Two halves of a scramble across a release and re-press stay two ordinary turns.
+  rightMove(cube, [160, 0]);
+  rightMove(cube, [160, 0]);
+  // Letting go of the right button while the left keeps dragging ends the shake.
+  rightMove(cube, [160, 0, 160, 0], [3, 1, 1, 1]);
+  expect(shake).not.toHaveBeenCalled();
+  rightMove(cube, [160, 0, 160]);
+  rightMove(cube, [160, 0, 160]);
+  expect(shake).toHaveBeenCalledTimes(1);
+  now += 1300;
+  rightMove(cube, [160, 0, 160]);
+  expect(shake).toHaveBeenCalledTimes(2);
+});
+
+it("ignores the right button by default and counts neither button when the setting flips mid-drag", () => {
+  const cube = el("cube");
+  const before = deck.pose().yaw;
+  rightMove(cube, [160, 0, 160]);
+  expect(deck.pose().yaw).toBe(before);
+  expect(menuSuppressed(cube)).toBe(false);
+  expect(shake).not.toHaveBeenCalled();
+  // Left down with the setting off, released after it turned on.
+  press(cube, "pointerdown");
+  for (const x of [160, 0, 160]) { now += 100; press(cube, "pointermove", x); }
+  rightOnly = true;
+  press(cube, "pointerup", 160);
+  // Right down with the setting on, released after it turned off.
+  const send = (type: string, x: number, buttons: number) =>
+    cube.dispatchEvent(new PointerEvent(type, { bubbles: true, button: type === "pointermove" ? -1 : 2, buttons, clientX: x, pointerId: 1 }));
+  send("pointerdown", 0, 2);
+  for (const x of [160, 0, 160]) { now += 100; send("pointermove", x, 2); }
+  rightOnly = false;
+  send("pointerup", 160, 0);
+  expect(shake).not.toHaveBeenCalled();
+  // Neither aborted drag spent the cooldown or left movement behind.
+  move(cube, [160, 0, 160]);
   expect(shake).toHaveBeenCalledTimes(1);
 });

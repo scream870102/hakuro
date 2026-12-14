@@ -12,6 +12,14 @@ export interface Release {
  * app version. Earlier Python snapshots have no recorded version number. */
 export const releases: readonly Release[] = [
   {
+    version: "1.9.0", date: "2026-12-14", title: "搖一搖限定滑鼠右鍵",
+    changes: [
+      "新增「僅限按住滑鼠右鍵」選項，位於 Settings → Cube gestures，Shake action 下方，預設關閉；舊設定升級後維持原本行為。",
+      "開啟後，只有按住滑鼠右鍵快速來回轉動方塊再放開，才會執行搖一搖動作，減少拖曳方塊時誤觸。",
+      "左鍵照常轉動方塊、點封面播放或暫停；單純右鍵點擊不會觸發，也照常顯示右鍵選單，只有右鍵轉動方塊放開時不跳出選單。",
+    ],
+  },
+  {
     version: "1.8.1", date: "2026-10-27", title: "Spotify 外部播放控制同步",
     changes: [
       "修正透過耳機或其他外部控制暫停 Spotify 後，恢復播放未及時更新的問題；Hakuro 置頂但未取得焦點時也會持續同步。",

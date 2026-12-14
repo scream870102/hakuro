@@ -146,6 +146,9 @@ pub struct Settings {
     pub convert_to_traditional: bool,
     /// Command palette action for the cube gesture; None disables it.
     pub shake_action: Option<String>,
+    /// Only a turn made holding the right mouse button counts as the gesture.
+    /// Off by default, so a settings file written before it keeps the old gesture.
+    pub shake_right_button: bool,
     /// Written by the release-note acknowledgement command, never supplied by it.
     pub last_seen_version: String,
     /// Keep the window above every other window.
@@ -213,6 +216,7 @@ impl Default for Settings {
             check_updates: true,
             convert_to_traditional: false,
             shake_action: Some("randomQueue".into()),
+            shake_right_button: false,
             last_seen_version: String::new(),
             always_on_top: false,
             opacity: 100,
@@ -738,6 +742,22 @@ pub(crate) mod tests {
         settings.normalize();
         let saved = serde_json::to_string(&settings).unwrap();
         assert!(saved.contains("\"convertToTraditional\":true"));
+    }
+
+    #[test]
+    fn right_button_shake_defaults_off_and_preserves_an_opt_in() {
+        let older: Settings = serde_json::from_str(r#"{"shakeAction":"playPause"}"#).unwrap();
+        assert!(!older.shake_right_button);
+        assert_eq!(older.shake_action.as_deref(), Some("playPause"));
+        let mut settings: Settings = serde_json::from_str(r#"{"shakeRightButton":true}"#).unwrap();
+        settings.normalize();
+        let saved = serde_json::to_string(&settings).unwrap();
+        assert!(saved.contains("\"shakeRightButton\":true"));
+        assert!(
+            serde_json::from_str::<Settings>(&saved)
+                .unwrap()
+                .shake_right_button
+        );
     }
 
     /// Disabling everything must not mean "never fetch lyrics again".

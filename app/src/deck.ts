@@ -139,6 +139,8 @@ export function createDeck(options: {
   dragWindow(): void;
   /** A deliberate rapid scramble, once on release; main dispatches its binding. */
   shake?(): void;
+  /** True when only a scramble made holding the right button counts. */
+  shakeNeedsRightButton?(): boolean;
 }): Deck {
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const scene = byId("scene");
@@ -312,9 +314,12 @@ export function createDeck(options: {
 
   let drag: {
     id: number; x: number; y: number; rx: number; ry: number; t: number; vel: number; moved: number; cover: boolean;
-    turns: { x: number; y: number; at: number }[];
+    right: boolean; turns: { x: number; y: number; at: number }[];
   } | null = null;
   let lastScramble = -Infinity;
+  /** A right-button turn just ended: its release must not open the context menu. */
+  let quietMenu = false;
+  const rightOnly = () => options.shakeNeedsRightButton?.() === true;
 
   function scrambled(now: number) {
     const turns = drag?.turns.filter((point) => now - point.at <= SCRAMBLE_WINDOW_MS) ?? [];
@@ -344,7 +349,10 @@ export function createDeck(options: {
   try { if (localStorage.getItem(HINT_KEY)) hint.classList.add("gone"); } catch { /* keep the hint */ }
 
   scene.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || drag) return;
+    quietMenu = false;
+    // The right button only turns the cube itself, and only when the shake waits for it.
+    const right = event.button === 2 && rightOnly() && cube.contains(event.target as Node);
+    if ((event.button !== 0 && !right) || drag) return;
     // Compact's window is the cube on clear glass: the glass moves the window.
     if (compact && event.target === scene) {
       options.dragWindow();
@@ -354,7 +362,7 @@ export function createDeck(options: {
     const now = performance.now();
     drag = {
       id: event.pointerId, x: event.clientX, y: event.clientY, rx: rx.value, ry: ry.value, t: now, vel: 0, moved: 0,
-      cover: Boolean((event.target as Element).closest(".cover-box")),
+      cover: Boolean((event.target as Element).closest(".cover-box")), right,
       turns: cube.contains(event.target as Node) ? [{ x: ry.value, y: rx.value, at: now }] : [],
     };
     scene.setPointerCapture?.(event.pointerId);
@@ -367,6 +375,8 @@ export function createDeck(options: {
     const nextY = drag.ry + (event.clientX - drag.x) * 0.55;
     const nextX = clamp(drag.rx - (event.clientY - drag.y) * 0.4, -78, 18);
     const now = performance.now();
+    // Letting go of the right button mid-drag (another still held) ends this drag's shake.
+    if (drag.right && !(event.buttons & 2)) drag.turns = [];
     if (drag.turns.length) {
       drag.turns = drag.turns.filter((point) => now - point.at <= SCRAMBLE_WINDOW_MS);
       drag.turns.push({ x: nextY, y: nextX, at: now });
@@ -379,8 +389,10 @@ export function createDeck(options: {
   function endDrag(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.id) return;
     const now = performance.now();
-    const shake = event.type === "pointerup" && scrambled(now);
-    const tap = drag.cover && drag.moved < TAP_SLOP && event.type === "pointerup";
+    // Only the button the setting names counts; switching the setting mid-drag counts neither.
+    const shake = event.type === "pointerup" && drag.right === rightOnly() && scrambled(now);
+    const tap = drag.cover && !drag.right && drag.moved < TAP_SLOP && event.type === "pointerup";
+    quietMenu = drag.right && drag.moved > TAP_SLOP && event.type === "pointerup";
     ry.velocity = drag.vel * 0.5;
     const projected = ry.value + drag.vel * 0.12;
     ry.target = rest.y + Math.round((projected - rest.y) / 90) * 90;
@@ -401,6 +413,11 @@ export function createDeck(options: {
   scene.addEventListener("pointerup", endDrag);
   scene.addEventListener("pointercancel", endDrag);
   scene.addEventListener("lostpointercapture", endDrag);
+  // The menu follows the release, wherever the pointer ended up; a plain right click keeps it.
+  document.addEventListener("contextmenu", (event) => {
+    if (quietMenu) event.preventDefault();
+    quietMenu = false;
+  });
 
   /** The colour follows the confirmed state; the tap itself answers with a bounce. */
   function togglePlayback() {

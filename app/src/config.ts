@@ -27,6 +27,8 @@ export interface Settings {
   convertToTraditional: boolean;
   /** Command run after rapidly turning the cube; null leaves the gesture unbound. */
   shakeAction: ShortcutAction | null;
+  /** Only a turn made holding the right mouse button counts as the shake. */
+  shakeRightButton: boolean;
   /** Written by the backend after the release notes have been displayed. */
   lastSeenVersion: string;
   alwaysOnTop: boolean;
