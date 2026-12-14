@@ -62,8 +62,26 @@ Release 1.9.0:
   `cargo test --lib` 171 passed / 13 existing ignored; Cargo.lock synced;
   `git diff --check` clean; the pre-existing rustfmt diff at settings.rs:456
   is not part of this change.
-- [ ] Commit/push main and v1.9.0; verify remote refs.
-- [ ] Verify the release workflow and published installer/update feed.
+- [x] Commit/push main and v1.9.0; verify remote refs.
+- [x] Verify the release workflow and published installer/update feed.
+
+Commit 3550d1b (18 files staged by name) was atomically pushed to origin/main
+and lightweight tag v1.9.0; `git ls-remote origin` read both back as 3550d1b.
+Release run 49242015823 (tag v1.9.0, head 3550d1b) succeeded:
+https://github.com/scream870102/hakuro/actions/runs/49242015823.
+v1.9.0 is the Latest non-draft, non-prerelease release:
+https://github.com/scream870102/hakuro/releases/tag/v1.9.0. Assets:
+Hakuro_1.9.0_x64-setup.exe (asset 878590459, ProductVersion 1.9.0), its .sig
+and latest.json. The updater endpoint `releases/latest/download/latest.json`
+serves the same file: version 1.9.0, both Windows entries target asset
+878590459 with a signature identical to the .sig asset. Checked against the
+public key in tauri.conf.json (key id DC7BC8B9D1F3A8DD): prehashed Ed25519
+installer signature and trusted comment valid; a one-byte tampered copy fails.
+Users on 1.8.0 or later get 1.9.0 through the in-app updater at next startup;
+1.7.0 and older install it by hand. The installed copy and live settings on
+this machine were not touched.
+Limit: WebView2 right-button drag and context-menu timing remain unverified
+in a real GUI; this release does not change that.
 
 ## 1.8.1 Spotify external resume - 2026-10-27
 
